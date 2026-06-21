@@ -1,0 +1,30 @@
+.git
+.gitignore
+.dockerignore
+
+# Local-only files
+settings.yaml
+.env
+.env.*
+!.env.example
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+
+# Tests and developer files
+tests/
+.idea/
+.vscode/
+
+# Build and runtime artifacts
+build/
+dist/
+*.egg-info/
+*.log

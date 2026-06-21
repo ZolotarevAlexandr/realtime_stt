@@ -1,0 +1,30 @@
+[project]
+name = "realtime-stt"
+version = "0.1.0"
+description = "A real-time STT standalone Python service supporting multiple models"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.0",
+    "websockets>=12.0",
+    "faster-whisper>=1.0.0",
+    "qwen-asr>=0.0.6",
+    "torch>=2.0.0",
+    "numpy>=1.26.0",
+    "pydantic>=2.7.0",
+    "pyyaml>=6.0",
+    "silero-vad>=0.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "httpx>=0.27.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyaudio>=0.2.14",
+]

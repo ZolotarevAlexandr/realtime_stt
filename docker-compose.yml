@@ -1,0 +1,18 @@
+services:
+  stt-server:
+    build: .
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./src:/app/server
+      - ~/.cache/huggingface:/root/.cache/huggingface
+      - ./settings.yaml:/app/settings.yaml
+    environment:
+      - SETTINGS_PATH=/app/settings.yaml
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

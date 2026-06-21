@@ -1,0 +1,13 @@
+host: "127.0.0.1"
+port: 8765
+
+default_model: "whisper_turbo"
+default_language: "auto"
+
+whisper_initial_prompt: "The text contains English IT and programming terms. Framework, deployment, API, endpoint, server, frontend, backend, database, frontend."
+
+vad_threshold: 0.5
+audio_sample_rate: 16000
+audio_chunk_ms: 100
+partial_interval_s: 1.0
+max_buffer_s: 30.0
