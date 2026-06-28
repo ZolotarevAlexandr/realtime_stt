@@ -1,0 +1,17 @@
+# This is a Docker Compose override for Linux hosts with NVIDIA Container Toolkit.
+#
+# Run with:
+# docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+
+services:
+  stt-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu # See Dockerfile.gpu for CUDA details
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

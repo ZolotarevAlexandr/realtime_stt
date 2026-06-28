@@ -19,6 +19,7 @@ htmlcov/
 .venv/
 venv/
 env/
+.bootstrap/
 
 # Build artifacts
 build/

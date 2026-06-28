@@ -1,18 +1,19 @@
+# This is a Docker Compose configuration for local CPU/macOS use.
+#
+# Run the service:
+# docker compose up --build
+#
+# Run with NVIDIA GPU on Linux:
+# docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+
 services:
   stt-server:
-    build: .
+    build: . # See Dockerfile for CPU/macOS details
+    restart: no
     ports:
       - "8765:8765"
     volumes:
-      - ./src:/app/server
-      - ~/.cache/huggingface:/root/.cache/huggingface
-      - ./settings.yaml:/app/settings.yaml
+      - "~/.cache/huggingface:/root/.cache/huggingface:rw" # Reuse downloaded models
+      - "./settings.yaml:/app/settings.yaml:ro" # Read-only settings file
     environment:
-      - SETTINGS_PATH=/app/settings.yaml
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+      SETTINGS_PATH: /app/settings.yaml

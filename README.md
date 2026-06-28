@@ -14,15 +14,41 @@ A local, edge-ready Speech-to-Text standalone Python service that supports dynam
 
 ## Setup
 
-### Using Docker (Recommended)
+### Local Setup
 
-1. Ensure you have Docker and Nvidia Container Toolkit installed.
-2. Build and run:
-   ```bash
-   docker compose up --build
-   ```
+The portable startup path only needs Python 3.12 or 3.13 with pip available. It installs the CPU/macOS-friendly dependency set and starts with the smaller Whisper model from `settings.example.yaml`.
 
-### Local Setup (Requires Python 3.12, CUDA)
+```bash
+./run-local.sh
+```
+
+The script creates or reuses `.venv`, installs the project dependencies from `pyproject.toml`, creates `settings.yaml` from `settings.example.yaml` if needed, and starts the server.
+
+On Linux with an NVIDIA GPU and CUDA-ready Python packages, use:
+
+```bash
+./run-local-gpu.sh
+```
+
+This installs the optional `gpu` dependency set, including `qwen-asr`.
+
+### Using Docker
+
+The default Docker setup runs without GPU passthrough and works on macOS or CPU-only Linux:
+
+```bash
+docker compose up --build
+```
+
+On Linux with an NVIDIA GPU, install NVIDIA Container Toolkit first, then use the GPU override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+```
+
+The `qwen3_asr` engine currently requires CUDA. Use one of the Whisper models for CPU/macOS runs.
+
+### Manual Local Setup (Requires Python 3.12 or 3.13, CUDA)
 
 This project uses `uv` for dependency management.
 
