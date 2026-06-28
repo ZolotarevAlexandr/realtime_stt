@@ -15,7 +15,7 @@ def _cuda_runtime_available() -> bool:
     try:
         ctypes.CDLL("libcublas.so.12")
     except OSError as e:
-        print("Falling back to CPU for whisper_turbo.")
+        print("Falling back to CPU for Whisper.")
         return False
 
     print("Running model on GPU")
@@ -23,6 +23,10 @@ def _cuda_runtime_available() -> bool:
 
 
 class WhisperEngine(STTEngine):
+    engine_name = "whisper_turbo"
+    model_name = "large-v3-turbo"
+    vram_estimate_mb = 6000
+
     def __init__(self):
         self.model = None
         self._language = "en"
@@ -39,8 +43,8 @@ class WhisperEngine(STTEngine):
             self._device = "cpu"
             self._compute_type = "int8"
 
-        print(f"Loading whisper_turbo on {self._device} ({self._compute_type})...")
-        self.model = WhisperModel("large-v3-turbo", device=self._device, compute_type=self._compute_type)
+        print(f"Loading {self.engine_name} ({self.model_name}) on {self._device} ({self._compute_type})...")
+        self.model = WhisperModel(self.model_name, device=self._device, compute_type=self._compute_type)
         self._loaded = True
 
     def transcribe(self, audio: np.ndarray) -> List[TranscriptionSegment]:
@@ -85,8 +89,14 @@ class WhisperEngine(STTEngine):
 
     def get_info(self) -> EngineInfo:
         return EngineInfo(
-            name="whisper_turbo",
+            name=self.engine_name,
             loaded=self._loaded,
-            vram_estimate_mb=2000,
+            vram_estimate_mb=self.vram_estimate_mb,
             supported_languages=["en", "ru", "fr", "de", "es", "zh", "it", "ja", "ko"],  # Not exhaustive
         )
+
+
+class WhisperSmallEngine(WhisperEngine):
+    engine_name = "whisper_small"
+    model_name = "small"
+    vram_estimate_mb = 2000

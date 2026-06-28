@@ -7,6 +7,7 @@ A local, edge-ready Speech-to-Text standalone Python service that supports dynam
 - **Live Partial Transcription**: Sees text appearing as you speak using a sliding-window buffer.
 - **Multiple Engines**:
   - `whisper_turbo` (Whisper large-v3-turbo via faster-whisper)
+  - `whisper_small` (Whisper small multilingual via faster-whisper)
   - `qwen3_asr` (Qwen3-ASR-0.6B via qwen-asr)
 - **VAD (Voice Activity Detection)**: Uses Silero VAD to segment audio and reduce GPU load.
 - **WebSocket Streaming**: Stream 16kHz mono 16-bit PCM audio chunks in real-time.
@@ -50,6 +51,7 @@ This project uses `uv` for dependency management.
    ```bash
    # Test with a WAV file (no PyAudio needed)
    uv run python -m tests.tester --file test.wav --model whisper_turbo --language en
+   uv run python -m tests.tester --file test.wav --model whisper_small --language auto
 
    # Test with live microphone (requires PyAudio)
    uv run python -m tests.tester --model whisper_turbo --language en
@@ -61,8 +63,8 @@ This project uses `uv` for dependency management.
 - `POST /model/select`: Switch models dynamically.
   ```json
   {
-    "model_name": "qwen3_asr",
-    "language": "ru"
+    "model_name": "whisper_small",
+    "language": "auto"
   }
   ```
 - `WS /ws/stream`: WebSocket endpoint for binary audio chunks.

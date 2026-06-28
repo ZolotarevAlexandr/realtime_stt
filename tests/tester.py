@@ -139,7 +139,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Terminal Test Client for Real-Time STT")
     parser.add_argument("--host", default="127.0.0.1", help="Server host")
     parser.add_argument("--port", default=8765, type=int, help="Server port")
-    parser.add_argument("--model", type=str, help="Model to select before streaming (e.g. whisper_turbo, qwen3_asr)")
+    parser.add_argument("--model", type=str, help="Model to select before streaming (e.g. whisper_turbo, whisper_small, qwen3_asr)")
     parser.add_argument("--language", default="en", help="Language code")
     parser.add_argument("--file", type=str, help="Path to a 16kHz mono WAV file to stream instead of mic")
 

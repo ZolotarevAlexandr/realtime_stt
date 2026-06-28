@@ -11,7 +11,7 @@ class Settings(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8765
 
-    default_model: Literal["whisper_turbo", "qwen3_asr"] = "whisper_turbo"
+    default_model: Literal["whisper_turbo", "whisper_small", "qwen3_asr"] = "whisper_turbo"
     default_language: str = "auto"
     
     whisper_initial_prompt: str = "The text contains English IT and programming terms. Framework, deployment, API, endpoint, server, frontend, backend, database, frontend."
