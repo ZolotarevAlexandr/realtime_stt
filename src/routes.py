@@ -2,6 +2,7 @@ import asyncio
 import json
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
+from starlette.websockets import WebSocketState
 
 from src.model_manager import model_manager
 from src.audio import AudioProcessor
@@ -47,6 +48,9 @@ async def send_transcription(websocket: WebSocket, event_type: str, audio, segme
         return False
 
     text = " ".join(s.text for s in segments)
+    if not text.strip() and event_type == "partial":
+        return True
+
     payload = {
         "type": event_type,
         "text": text,
@@ -69,7 +73,6 @@ async def websocket_stream(websocket: WebSocket):
         await websocket.close()
         return
 
-    # Notify client we are ready
     await websocket.send_text(json.dumps({"type": "status", "text": "ready"}))
 
     audio_processor = AudioProcessor(
@@ -79,7 +82,6 @@ async def websocket_stream(websocket: WebSocket):
         max_buffer_s=settings.max_buffer_s
     )
 
-    # We use a simple counter for segments
     segment_id = 0
     transcription_failed = False
 
@@ -113,11 +115,15 @@ async def websocket_stream(websocket: WebSocket):
     except WebSocketDisconnect:
         pass
     finally:
-        # If there's remaining audio in the buffer when the client disconnects or stops,
-        # we transcribe it as a final segment.
-        if not transcription_failed and len(audio_processor._buffer) > 0:
+        if (
+            not transcription_failed
+            and websocket.client_state == WebSocketState.CONNECTED
+            and len(audio_processor._buffer) > 0
+        ):
             try:
-                segments = model_manager.active_engine.transcribe(audio_processor._buffer)
+                segments = await asyncio.to_thread(
+                    model_manager.active_engine.transcribe, audio_processor._buffer
+                )
                 text = " ".join(s.text for s in segments)
                 if text.strip():
                     await websocket.send_text(json.dumps({
@@ -129,8 +135,8 @@ async def websocket_stream(websocket: WebSocket):
             except Exception as e:
                 print(f"Error finalizing transcription: {e}")
 
-        try:
-            await websocket.close()
-        except RuntimeError:
-            # Already closed
-            pass
+        if websocket.client_state == WebSocketState.CONNECTED:
+            try:
+                await websocket.close()
+            except RuntimeError:
+                pass

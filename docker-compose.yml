@@ -9,7 +9,6 @@
 services:
   stt-server:
     build: . # See Dockerfile for CPU/macOS details
-    restart: no
     ports:
       - "8765:8765"
     volumes:

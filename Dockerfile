@@ -28,5 +28,5 @@ COPY . .
 # Expose port
 EXPOSE 8765
 
-# Run the application
-CMD ["uv", "run", "uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8765"]
+# Run from the synced venv; avoid `uv run` re-installing dev deps (pyaudio needs gcc).
+CMD [".venv/bin/uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8765"]
