@@ -30,3 +30,6 @@ dev = [
 dev = [
     "pyaudio>=0.2.14",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

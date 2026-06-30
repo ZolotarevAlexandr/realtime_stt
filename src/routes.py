@@ -95,9 +95,7 @@ async def websocket_stream(websocket: WebSocket):
 
                 for event in events:
                     if event.type == "partial_ready":
-                        if not await send_transcription(websocket, "partial", event.audio, segment_id):
-                            transcription_failed = True
-                            return
+                        continue
                     elif event.type == "speech_end":
                         if not await send_transcription(websocket, "final", event.audio, segment_id):
                             transcription_failed = True
