@@ -37,9 +37,9 @@ async def health_check():
     return {"status": "ok"}
 
 
-async def send_transcription(websocket: WebSocket, event_type: str, audio, segment_id: int) -> bool:
+async def send_transcription(websocket: WebSocket, event_type: str, audio, segment_id: int, is_final: bool = False) -> bool:
     try:
-        segments = await asyncio.to_thread(model_manager.active_engine.transcribe, audio)
+        segments = await asyncio.to_thread(model_manager.active_engine.transcribe, audio, is_final)
     except Exception as e:
         await websocket.send_text(json.dumps({
             "type": "error",
@@ -95,9 +95,11 @@ async def websocket_stream(websocket: WebSocket):
 
                 for event in events:
                     if event.type == "partial_ready":
-                        continue
+                        if not await send_transcription(websocket, "partial", event.audio, segment_id, is_final=False):
+                            transcription_failed = True
+                            return
                     elif event.type == "speech_end":
-                        if not await send_transcription(websocket, "final", event.audio, segment_id):
+                        if not await send_transcription(websocket, "final", event.audio, segment_id, is_final=True):
                             transcription_failed = True
                             return
                         segment_id += 1
@@ -120,7 +122,7 @@ async def websocket_stream(websocket: WebSocket):
         ):
             try:
                 segments = await asyncio.to_thread(
-                    model_manager.active_engine.transcribe, audio_processor._buffer
+                    model_manager.active_engine.transcribe, audio_processor._buffer, True
                 )
                 text = " ".join(s.text for s in segments)
                 if text.strip():

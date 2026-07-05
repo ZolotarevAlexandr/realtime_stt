@@ -41,7 +41,7 @@ class Qwen3ASREngine(STTEngine):
         )
         self._loaded = True
 
-    def transcribe(self, audio: np.ndarray) -> List[TranscriptionSegment]:
+    def transcribe(self, audio: np.ndarray, is_final: bool = False) -> List[TranscriptionSegment]:
         if not self._loaded or self.model is None:
             raise RuntimeError("Qwen3-ASR model is not loaded.")
             

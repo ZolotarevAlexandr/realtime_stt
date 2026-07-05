@@ -33,6 +33,7 @@ class WhisperEngine(STTEngine):
         self._loaded = False
         self._device = "cpu"
         self._compute_type = "int8"
+        self._previous_text = ""  # context carryover across segments
 
     def load(self, language: str) -> None:
         self._language = language
@@ -47,35 +48,83 @@ class WhisperEngine(STTEngine):
         self.model = WhisperModel(self.model_name, device=self._device, compute_type=self._compute_type)
         self._loaded = True
 
-    def transcribe(self, audio: np.ndarray) -> List[TranscriptionSegment]:
+    # Whisper hallucination: when audio has no speech, the model tends to echo
+    # the initial_prompt verbatim. We detect this via two signals:
+    #   1. no_speech_prob: per-segment probability that there is no speech.
+    #   2. prompt_echo: the segment text is a substring of the initial_prompt
+    #      (or vice-versa), meaning Whisper is regurgitating the prompt.
+    _NO_SPEECH_PROB_THRESHOLD = 0.6
+
+    def _is_hallucination(self, segment_text: str, no_speech_prob: float, prompt: str) -> bool:
+        if no_speech_prob >= self._NO_SPEECH_PROB_THRESHOLD:
+            return True
+        # Check if the text is just echoing the prompt (prompt-echo hallucination).
+        # Normalise both strings so casing/whitespace differences don't matter.
+        text_norm = segment_text.strip().lower()
+        prompt_norm = prompt.strip().lower()
+        if text_norm and prompt_norm:
+            if text_norm in prompt_norm or prompt_norm.startswith(text_norm):
+                return True
+        return False
+
+    @staticmethod
+    def _preprocess(audio: np.ndarray) -> np.ndarray:
+        """Remove DC offset and peak-normalise to avoid quiet/clipped input."""
+        audio = audio - np.mean(audio)
+        peak = np.max(np.abs(audio))
+        if peak > 0.01:  # don't amplify pure silence
+            audio = audio * (0.9 / peak)
+        return audio
+
+    def transcribe(self, audio: np.ndarray, is_final: bool = False) -> List[TranscriptionSegment]:
         if not self._loaded or self.model is None:
             raise RuntimeError("Whisper model is not loaded.")
-        
+
         from src.config import settings
-        
+
         lang_code = None if self._language == "auto" else self._language
-        
-        # We pass initial_prompt only for the first segment (or if we don't track history)
-        # For simplicity, we pass it every time as context since we chunk by silence.
-        
+
+        # Build prompt: static domain hint + last segment for cross-segment consistency
+        prompt_parts = [settings.whisper_initial_prompt] if settings.whisper_initial_prompt else []
+        if self._previous_text:
+            prompt_parts.append(self._previous_text[-200:])  # last ~200 chars as context
+        prompt = " ".join(prompt_parts)
+
+        # Preprocess audio: remove DC offset, normalise volume
+        audio = self._preprocess(audio)
+
+        # Pad 200 ms of silence on each side so Whisper doesn't clip the first/last phoneme
+        pad_samples = int(0.2 * 16000)
+        audio = np.pad(audio, (pad_samples, pad_samples), mode="constant", constant_values=0.0)
+
+        # Beam search for finals (accuracy), greedy for partials (low latency)
+        beam_size = 5 if is_final else 1
+
         segments, info = self.model.transcribe(
             audio,
             language=lang_code,
-            beam_size=1,  # greedy decoding for low latency
+            beam_size=beam_size,
             vad_filter=False,  # we handle VAD externally
             without_timestamps=False,
-            initial_prompt=settings.whisper_initial_prompt,
+            initial_prompt=prompt or None,
         )
 
         results = []
         for segment in segments:
+            if self._is_hallucination(segment.text, segment.no_speech_prob, prompt):
+                continue
             results.append(TranscriptionSegment(
                 text=segment.text,
                 start=segment.start,
                 end=segment.end,
-                is_final=False,  # Set properly by the caller based on context
+                is_final=is_final,
                 language=info.language,
             ))
+
+        # Carry the transcribed text forward for next segment's context
+        if is_final and results:
+            self._previous_text = " ".join(r.text for r in results)
+
         return results
 
     def unload(self) -> None:

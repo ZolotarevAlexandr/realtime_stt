@@ -24,6 +24,9 @@ class AudioProcessor:
         self.partial_interval_s = partial_interval_s
         self.max_buffer_samples = int(max_buffer_s * sample_rate)
         self.vad_chunk_samples = 512 if sample_rate == 16000 else 256
+        # How many consecutive silent VAD frames before we declare speech ended.
+        # 600 ms gives enough headroom for natural pauses between words/phrases.
+        self._silence_threshold_frames = max(1, int(0.6 * sample_rate / self.vad_chunk_samples))
 
         # Load Silero VAD
         # Uses CPU, lightweight
@@ -39,6 +42,7 @@ class AudioProcessor:
         self._vad_pending = np.array([], dtype=np.float32)
         self._is_speaking = False
         self._last_partial_time = 0.0
+        self._silence_frames = 0  # consecutive silent frames since last speech
         self.vad_model.reset_states()
 
     def feed(self, raw_bytes: bytes) -> List[AudioEvent]:
@@ -72,31 +76,38 @@ class AudioProcessor:
 
         if is_speech_now and not self._is_speaking:
             self._is_speaking = True
+            self._silence_frames = 0
             events.append(AudioEvent(type="speech_start"))
             self._buffer = audio_frame.copy()
             self._last_partial_time = time.time()
 
         elif self._is_speaking:
-            # Accumulate buffer
+            # Always accumulate (including silence frames during hangover period)
             self._buffer = np.concatenate((self._buffer, audio_frame))
 
-            # Check if we should force a final due to max buffer
+            # Force a final segment if the buffer exceeds the maximum duration
             if len(self._buffer) >= self.max_buffer_samples:
                 events.append(AudioEvent(type="speech_end", audio=self._buffer.copy()))
                 self._is_speaking = False
                 self._buffer = np.array([], dtype=np.float32)
                 self.vad_model.reset_states()
-            # Check for speech end
+                self._silence_frames = 0
+
             elif not is_speech_now:
-                # Naive: immediately end on silence.
-                # In a robust implementation, we'd add some padding/hysteresis.
-                # For MVP, we end segment.
-                events.append(AudioEvent(type="speech_end", audio=self._buffer.copy()))
-                self._is_speaking = False
-                self._buffer = np.array([], dtype=np.float32)
-                self.vad_model.reset_states()
+                # Silence frame: increment hangover counter but don't end yet.
+                # Only fire speech_end after sustained silence to avoid cutting
+                # mid-utterance on natural micro-pauses.
+                self._silence_frames += 1
+                if self._silence_frames >= self._silence_threshold_frames:
+                    events.append(AudioEvent(type="speech_end", audio=self._buffer.copy()))
+                    self._is_speaking = False
+                    self._buffer = np.array([], dtype=np.float32)
+                    self.vad_model.reset_states()
+                    self._silence_frames = 0
+
             else:
-                # Check for partial update
+                # Active speech: reset silence counter and check for partials
+                self._silence_frames = 0
                 current_time = time.time()
                 if current_time - self._last_partial_time >= self.partial_interval_s:
                     self._last_partial_time = current_time
