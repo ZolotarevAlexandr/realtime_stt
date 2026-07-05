@@ -1,8 +1,8 @@
 host: "127.0.0.1"
 port: 8765
 
-default_model: "whisper_small"
-default_language: "auto"
+default_model: "whisper_turbo"
+default_language: "en"
 
 whisper_initial_prompt: "The text contains English IT and programming terms. Framework, deployment, API, endpoint, server, frontend, backend, database, frontend."
 
