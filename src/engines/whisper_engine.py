@@ -14,7 +14,7 @@ def _cuda_runtime_available() -> bool:
 
     try:
         ctypes.CDLL("libcublas.so.12")
-    except OSError as e:
+    except OSError:
         print("Falling back to CPU for Whisper.")
         return False
 
